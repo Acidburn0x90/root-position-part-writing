@@ -501,71 +501,15 @@ select, .select-input {
   opacity: 0.32;
 }
 
-.note-hit {
-  fill: transparent;
-  cursor: grab;
-}
-
-.note-hit:hover {
+.hover-halo {
   fill: var(--navy-soft);
   fill-opacity: 0.45;
+  stroke: var(--navy);
+  stroke-width: 1.5;
 }
 
-.staff-svg.dragging,
-.staff-svg.dragging .note-hit {
+.staff-svg.dragging {
   cursor: grabbing !important;
-}
-
-.voice-chip {
-  display: inline-flex;
-  align-items: stretch;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--surface);
-}
-
-.voice-chip.active {
-  border-color: var(--navy);
-}
-
-.voice-chip-main {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
-  padding: 0.32rem 0.6rem;
-  cursor: pointer;
-}
-
-.voice-chip.active .voice-chip-main {
-  background: var(--navy);
-  color: #ffffff;
-}
-
-[data-theme="dark"] .voice-chip.active .voice-chip-main {
-  color: #12141a;
-}
-
-.voice-chip-step {
-  appearance: none;
-  border: none;
-  border-left: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--ink-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 0 0.42rem;
-  cursor: pointer;
-  line-height: 1;
-}
-
-.voice-chip-step:hover {
-  background: var(--navy-soft);
-  color: var(--navy);
 }
 
 .piano-key {

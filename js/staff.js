@@ -21,6 +21,28 @@ const TREBLE_F5_STEP = 38; // F5
 const TREBLE_F5_Y = 54;
 const BASS_A3_STEP = 26;   // A3
 const BASS_A3_Y = 186;     // Widened gap so Alto F3 (138) & Tenor G4 (150) never collide
+export const STAFF_DIVIDER_Y = 144;
+
+/**
+ * Picks which editable voice in a chord should respond to a pointer at `svgY`.
+ * Uses the Treble/Bass divider (y = 144) first, then nearest notehead Y.
+ */
+export function pickTargetVoiceForPoint(svgY, editableNotesForChord) {
+  if (!editableNotesForChord || editableNotesForChord.length === 0) return 'soprano';
+  const targetStaff = svgY < STAFF_DIVIDER_Y ? 'treble' : 'bass';
+  const staffMatches = editableNotesForChord.filter(n => voiceToStaff(n.voice) === targetStaff);
+  const pool = staffMatches.length > 0 ? staffMatches : editableNotesForChord;
+  let best = pool[0];
+  let bestDist = Math.abs(best.y - svgY);
+  for (let i = 1; i < pool.length; i++) {
+    const d = Math.abs(pool[i].y - svgY);
+    if (d < bestDist) {
+      best = pool[i];
+      bestDist = d;
+    }
+  }
+  return best.voice;
+}
 
 export const VOICE_STEP_BOUNDS = {
   soprano: [27, 40], // B3 .. G5 (textbook C4–G5)
@@ -403,6 +425,7 @@ export function renderGrandStaff(container, state, callbacks = {}) {
 
   // 5. Render Chords
   const activeAlterations = new Map(); // key: `${letter}${octave}`, value: accidental
+  const editableNotes = [];
 
   chords.forEach((chord, idx) => {
     const cx = chordXs[idx];
@@ -424,22 +447,6 @@ export function renderGrandStaff(container, state, callbacks = {}) {
           class: 'editable-lane',
         })
       );
-      if (state.editableChordIndex === idx) {
-        chordGroup.appendChild(
-          svgEl(
-            'text',
-            {
-              x: cx,
-              y: 14,
-              'font-size': '9.5',
-              'font-weight': '700',
-              fill: 'var(--navy)',
-              'text-anchor': 'middle',
-            },
-            'Drag notes ↑↓'
-          )
-        );
-      }
     }
 
     if (isPlaying) {
@@ -536,17 +543,7 @@ export function renderGrandStaff(container, state, callbacks = {}) {
       );
 
       if (isEditable && callbacks.onPlaceNote) {
-        chordGroup.appendChild(
-          svgEl('circle', {
-            cx: nx,
-            cy: ny,
-            r: 15,
-            class: 'note-hit',
-            'data-hit-chord': idx,
-            'data-hit-voice': v,
-            'data-hit-x': nx,
-          })
-        );
+        editableNotes.push({ chordIdx: idx, voice: v, x: nx, y: ny, pitch: p });
       }
 
       // Voice tag on Chord 0 or editable chord
@@ -617,14 +614,106 @@ export function renderGrandStaff(container, state, callbacks = {}) {
     }
   }
 
-  // 7. Direct Notehead Dragging + Ghost Notehead & Click Placement
+  // 7. Direct Hover-on-Notehead + Dragging + Smart Empty-Space Click Placement
   if (isAnyEditable && callbacks.onPlaceNote) {
-    const editIdx = state.editableChordIndex ?? state.editableChordIndices[0];
-    const editX = chordXs[editIdx];
-    const activeVoice = state.activeVoice ?? 'soprano';
+    const editableChordList = state.editableChordIndices?.length
+      ? state.editableChordIndices
+      : [state.editableChordIndex];
 
-    const ghostGroup = svgEl('g', { class: 'staff-ghost', style: 'display:none' });
+    const hoverGroup = svgEl('g', { class: 'staff-hover', style: 'display:none', 'pointer-events': 'none' });
+    const ghostGroup = svgEl('g', { class: 'staff-ghost', style: 'display:none', 'pointer-events': 'none' });
+    svg.appendChild(hoverGroup);
     svg.appendChild(ghostGroup);
+
+    const clientToSvg = evt => {
+      const rect = svg.getBoundingClientRect();
+      return {
+        svgX: ((evt.clientX - rect.left) * width) / rect.width,
+        svgY: ((evt.clientY - rect.top) * height) / rect.height,
+      };
+    };
+
+    const findNearestEditableNote = (svgX, svgY) => {
+      let best = null;
+      let bestDist = 22; // 22px hit radius around notehead
+      for (const n of editableNotes) {
+        const d = Math.hypot(n.x - svgX, n.y - svgY);
+        if (d < bestDist) {
+          best = n;
+          bestDist = d;
+        }
+      }
+      return best;
+    };
+
+    const findEditableChordAtX = svgX => {
+      let bestIdx = null;
+      let bestDx = 75;
+      for (const cIdx of editableChordList) {
+        const dx = Math.abs(chordXs[cIdx] - svgX);
+        if (dx < bestDx) {
+          bestIdx = cIdx;
+          bestDx = dx;
+        }
+      }
+      return bestIdx;
+    };
+
+    const drawHoverHalo = note => {
+      hoverGroup.innerHTML = '';
+      hoverGroup.style.display = '';
+      hoverGroup.appendChild(
+        svgEl('circle', {
+          cx: note.x,
+          cy: note.y,
+          r: 11,
+          class: 'hover-halo',
+        })
+      );
+      hoverGroup.appendChild(
+        svgEl(
+          'text',
+          { x: note.x, y: note.y - 14, fill: 'var(--navy)', 'font-size': '9', 'text-anchor': 'middle' },
+          '▲'
+        )
+      );
+      hoverGroup.appendChild(
+        svgEl(
+          'text',
+          { x: note.x, y: note.y + 21, fill: 'var(--navy)', 'font-size': '9', 'text-anchor': 'middle' },
+          '▼'
+        )
+      );
+      const vName = note.voice[0].toUpperCase() + note.voice.slice(1);
+      const pillText = `${vName} · ${formatPitch(note.pitch)}`;
+      const pillW = Math.max(76, pillText.length * 6.5 + 14);
+      hoverGroup.appendChild(
+        svgEl('rect', {
+          x: note.x + 14,
+          y: note.y - 10,
+          width: pillW,
+          height: 20,
+          rx: 5,
+          fill: 'var(--surface)',
+          stroke: 'var(--navy)',
+          'stroke-width': 1.2,
+        })
+      );
+      hoverGroup.appendChild(
+        svgEl(
+          'text',
+          {
+            x: note.x + 14 + pillW / 2,
+            y: note.y + 4,
+            fill: 'var(--navy)',
+            'font-size': '11',
+            'font-weight': '700',
+            'text-anchor': 'middle',
+          },
+          pillText
+        )
+      );
+    };
 
     const drawPreview = (x, step, voice, chordIdx, isDragging) => {
       const targetStaff = voiceToStaff(voice);
@@ -636,25 +725,21 @@ export function renderGrandStaff(container, state, callbacks = {}) {
 
       ghostGroup.innerHTML = '';
       ghostGroup.style.display = '';
-      ghostGroup.style.opacity = isDragging ? '0.95' : '0.45';
+      ghostGroup.style.opacity = isDragging ? '0.96' : '0.52';
 
-      // Live ledger lines so Tenor D4–G4 and Alto F3–B3 are crystal clear while dragging
       drawLedgerLines(ghostGroup, x, clampedStep, targetStaff);
 
-      // Live accidental if different from key signature
       const sigAcc = getKeySignatureAccidental(state.keyId, pitch.letter);
       if (pitch.accidental !== sigAcc) {
         const sym = pitch.accidental === 0 ? '♮' : formatAccidental(pitch.accidental);
         ghostGroup.appendChild(svgEl('text', { x: x - 19, y: snappedY + 6, class: 'staff-accidental' }, sym));
       }
 
-      // Stem
       const stemUp = voice === 'soprano' || voice === 'tenor';
       const stemX = stemUp ? x + 5.8 : x - 5.8;
       const stemY2 = stemUp ? snappedY - 32 : snappedY + 32;
       ghostGroup.appendChild(svgEl('line', { x1: stemX, y1: snappedY, x2: stemX, y2: stemY2, stroke: 'var(--navy)', 'stroke-width': 1.6 }));
 
-      // Notehead
       ghostGroup.appendChild(
         svgEl('ellipse', {
           cx: x,
@@ -668,8 +753,8 @@ export function renderGrandStaff(container, state, callbacks = {}) {
         })
       );
 
-      // Label with optional chord-tone indicator in Sandbox
-      let label = `${voice[0].toUpperCase()}: ${formatPitch(pitch)}`;
+      const vName = voice[0].toUpperCase() + voice.slice(1);
+      let label = `${vName} · ${formatPitch(pitch)}`;
       if (state.showChordToneCue && numeral) {
         try {
           const triad = buildTriad(state.keyId, numeral);
@@ -693,41 +778,35 @@ export function renderGrandStaff(container, state, callbacks = {}) {
       return { pitch, clampedStep };
     };
 
-    const clientYToStep = (clientY, voice) => {
-      const rect = svg.getBoundingClientRect();
-      const scaleY = height / rect.height;
-      const svgY = (clientY - rect.top) * scaleY;
-      return yToStep(svgY, voiceToStaff(voice));
-    };
-
     let dragState = null;
 
     svg.addEventListener('pointerdown', evt => {
-      const hit = evt.target.closest?.('.note-hit');
+      const { svgX, svgY } = clientToSvg(evt);
+      const hit = findNearestEditableNote(svgX, svgY);
       if (!hit) return;
       evt.preventDefault();
-      const cIdx = Number(hit.dataset.hitChord);
-      const voice = hit.dataset.hitVoice;
-      const x = Number(hit.dataset.hitX);
-      const origPitch = chords[cIdx]?.voicing?.[voice];
-      const origStep = origPitch ? diatonicStep(origPitch) : VOICE_STEP_BOUNDS[voice][0];
+      const origStep = diatonicStep(hit.pitch);
       dragState = {
-        cIdx,
-        voice,
-        x,
+        cIdx: hit.chordIdx,
+        voice: hit.voice,
+        x: hit.x,
         origStep,
         lastStep: origStep,
-        lastPitch: origPitch,
+        lastPitch: hit.pitch,
         moved: false,
       };
+      hoverGroup.style.display = 'none';
       svg.classList.add('dragging');
+      svg.style.cursor = 'grabbing';
       if (svg.setPointerCapture) svg.setPointerCapture(evt.pointerId);
-      drawPreview(x, origStep, voice, cIdx, true);
+      drawPreview(hit.x, origStep, hit.voice, hit.chordIdx, true);
     });
 
     svg.addEventListener('pointermove', evt => {
+      const { svgX, svgY } = clientToSvg(evt);
+
       if (dragState) {
-        const rawStep = clientYToStep(evt.clientY, dragState.voice);
+        const rawStep = yToStep(svgY, voiceToStaff(dragState.voice));
         const { pitch, clampedStep } = drawPreview(dragState.x, rawStep, dragState.voice, dragState.cIdx, true);
         if (clampedStep !== dragState.lastStep) {
           dragState.moved = true;
@@ -738,12 +817,29 @@ export function renderGrandStaff(container, state, callbacks = {}) {
         return;
       }
 
-      if (evt.target.closest?.('.note-hit')) {
+      const hoveredNote = findNearestEditableNote(svgX, svgY);
+      if (hoveredNote) {
         ghostGroup.style.display = 'none';
+        svg.style.cursor = 'grab';
+        drawHoverHalo(hoveredNote);
+        callbacks.onHoverVoice?.(hoveredNote.chordIdx, hoveredNote.voice);
         return;
       }
-      const rawStep = clientYToStep(evt.clientY, activeVoice);
-      drawPreview(editX, rawStep, activeVoice, editIdx, false);
+
+      hoverGroup.style.display = 'none';
+      const chordIdx = findEditableChordAtX(svgX);
+      if (chordIdx === null) {
+        ghostGroup.style.display = 'none';
+        svg.style.cursor = 'default';
+        return;
+      }
+
+      const notesInChord = editableNotes.filter(n => n.chordIdx === chordIdx);
+      const targetVoice = pickTargetVoiceForPoint(svgY, notesInChord);
+      svg.style.cursor = 'pointer';
+      callbacks.onHoverVoice?.(chordIdx, targetVoice);
+      const rawStep = yToStep(svgY, voiceToStaff(targetVoice));
+      drawPreview(chordXs[chordIdx], rawStep, targetVoice, chordIdx, false);
     });
 
     const finishDrag = evt => {
@@ -751,6 +847,7 @@ export function renderGrandStaff(container, state, callbacks = {}) {
       const d = dragState;
       dragState = null;
       svg.classList.remove('dragging');
+      svg.style.cursor = 'grab';
       ghostGroup.style.display = 'none';
       if (svg.hasPointerCapture?.(evt.pointerId)) {
         svg.releasePointerCapture(evt.pointerId);
@@ -767,14 +864,23 @@ export function renderGrandStaff(container, state, callbacks = {}) {
     svg.addEventListener('pointercancel', finishDrag);
 
     svg.addEventListener('mouseleave', () => {
-      if (!dragState) ghostGroup.style.display = 'none';
+      if (!dragState) {
+        hoverGroup.style.display = 'none';
+        ghostGroup.style.display = 'none';
+        svg.style.cursor = 'default';
+      }
     });
 
     svg.addEventListener('click', evt => {
-      if (evt.target.closest?.('.note-hit')) return;
-      const rawStep = clientYToStep(evt.clientY, activeVoice);
-      const { pitch } = drawPreview(editX, rawStep, activeVoice, editIdx, false);
-      callbacks.onPlaceNote(editIdx, activeVoice, pitch);
+      const { svgX, svgY } = clientToSvg(evt);
+      if (findNearestEditableNote(svgX, svgY)) return;
+      const chordIdx = findEditableChordAtX(svgX);
+      if (chordIdx === null) return;
+      const notesInChord = editableNotes.filter(n => n.chordIdx === chordIdx);
+      const targetVoice = pickTargetVoiceForPoint(svgY, notesInChord);
+      const rawStep = yToStep(svgY, voiceToStaff(targetVoice));
+      const { pitch } = drawPreview(chordXs[chordIdx], rawStep, targetVoice, chordIdx, false);
+      callbacks.onPlaceNote(chordIdx, targetVoice, pitch);
     });
   }
 

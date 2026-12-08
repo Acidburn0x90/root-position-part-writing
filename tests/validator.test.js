@@ -6,6 +6,7 @@ import {
   VOICE_STEP_BOUNDS,
   bassStepToY,
   formatKeyPrefix,
+  pickTargetVoiceForPoint,
   stepToPitchInKey,
   trebleStepToY,
 } from '../js/staff.js';
@@ -277,4 +278,26 @@ test('staff bounds cover full Tenor (C3-G4) and Alto (F3-D5) ranges without staf
   assert.equal(formatKeyPrefix('a'), 'a:');
   assert.equal(formatKeyPrefix('e'), 'e:');
   assert.equal(formatKeyPrefix('d'), 'd:');
+});
+
+test('pickTargetVoiceForPoint selects voice by staff divider and nearest notehead', () => {
+  const chordNotes = [
+    { voice: 'soprano', y: trebleStepToY(diatonicStep(parsePitch('E5'))) }, // 60
+    { voice: 'alto', y: trebleStepToY(diatonicStep(parsePitch('A3'))) },    // 126
+    { voice: 'tenor', y: bassStepToY(diatonicStep(parsePitch('E4'))) },     // 162
+    { voice: 'bass', y: bassStepToY(diatonicStep(parsePitch('C3'))) },      // 216
+  ];
+
+  // Below staff divider (y >= 144) near Tenor E4 -> picks tenor, not alto
+  assert.equal(pickTargetVoiceForPoint(162, chordNotes), 'tenor');
+  assert.equal(pickTargetVoiceForPoint(148, chordNotes), 'tenor');
+
+  // Above staff divider (y < 144) near Alto A3 -> picks alto, not tenor
+  assert.equal(pickTargetVoiceForPoint(132, chordNotes), 'alto');
+
+  // High treble -> soprano
+  assert.equal(pickTargetVoiceForPoint(54, chordNotes), 'soprano');
+
+  // Low bass -> bass
+  assert.equal(pickTargetVoiceForPoint(228, chordNotes), 'bass');
 });

@@ -289,22 +289,8 @@ export function renderDrillsView(container, appState) {
             ? `Look at the bass movement from ${currentQ.c1.numeral} to ${currentQ.c2.numeral}. Which Tonal Harmony Ch. 6 rule applies?`
             : currentQ.type === 'fix'
             ? currentQ.prompt
-            : `Drag any notehead on Chord 2 up or down (voices start held from Chord 1), click the staff, or use ▲/▼. Any valid Tonal Harmony Ch. 6 solution is accepted!`}
+            : `Drag any notehead on Chord 2 up or down, or click where you want a voice to move. Any valid Tonal Harmony Ch. 6 voicing is accepted.`}
         </p>
-
-        ${currentQ.type !== 'identify' ? `
-          <div class="voice-pills" style="margin-bottom: 0.65rem;">
-            ${['soprano', 'alto', 'tenor'].map((v, i) => `
-              <div class="voice-chip ${activeVoice === v ? 'active' : ''}">
-                <button type="button" class="voice-chip-main" data-voice="${v}">
-                  ${['4', '3', '2'][i]} · ${VOICE_LABELS[v]} (${formatPitch(currentQ.c2.voicing[v])})
-                </button>
-                <button type="button" class="voice-chip-step" data-step-voice="${v}" data-delta="-1" title="Move ${VOICE_LABELS[v]} down">▼</button>
-                <button type="button" class="voice-chip-step" data-step-voice="${v}" data-delta="1" title="Move ${VOICE_LABELS[v]} up">▲</button>
-              </div>
-            `).join('')}
-          </div>
-        ` : ''}
 
         <div class="staff-card" style="box-shadow:none;">
           <div id="drill-staff"></div>
@@ -362,9 +348,11 @@ export function renderDrillsView(container, appState) {
       isInteractive
         ? {
             onPreviewNote: pitch => playNote(pitch, 0.25),
+            onHoverVoice: (_chordIdx, voice) => {
+              activeVoice = voice;
+            },
             onSelectVoice: (_chordIdx, voice) => {
               activeVoice = voice;
-              render();
             },
             onPlaceNote: (chordIdx, voice, pitch) => {
               activeVoice = voice;
@@ -417,20 +405,6 @@ export function renderDrillsView(container, appState) {
       playNote(nextPitch);
       render();
     }
-
-    container.querySelectorAll('[data-voice]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        activeVoice = btn.dataset.voice;
-        playNote(currentQ.c2.voicing[activeVoice]);
-        render();
-      });
-    });
-
-    container.querySelectorAll('[data-step-voice]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        nudgeDrillVoice(btn.dataset.stepVoice, Number(btn.dataset.delta));
-      });
-    });
 
     if (currentQ.type === 'identify') {
       container.querySelectorAll('[data-choice]').forEach(btn => {

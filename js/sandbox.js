@@ -194,17 +194,9 @@ export function renderSandboxView(container, appState) {
         <div>
           <div class="staff-card">
             <div class="control-row" style="justify-content: space-between; margin-bottom: 0.45rem;">
-              <div class="voice-pills" role="group" aria-label="Select or nudge voice">
-                ${['soprano', 'alto', 'tenor', 'bass'].map((v, i) => `
-                  <div class="voice-chip ${activeVoice === v ? 'active' : ''}">
-                    <button type="button" class="voice-chip-main" data-voice="${v}">
-                      ${['4', '3', '2', '1'][i]} · ${VOICE_LABELS[v]} (${formatPitch(c2.voicing[v])})
-                    </button>
-                    <button type="button" class="voice-chip-step" data-step-voice="${v}" data-delta="-1" title="Move ${VOICE_LABELS[v]} down">▼</button>
-                    <button type="button" class="voice-chip-step" data-delta="1" data-step-voice="${v}" title="Move ${VOICE_LABELS[v]} up">▲</button>
-                  </div>
-                `).join('')}
-              </div>
+              <span style="font-size:0.82rem; color:var(--ink-muted); font-weight:600;">
+                Hover any notehead to drag ↑↓ · Click staff to move the nearest voice
+              </span>
               <span class="badge ${val.valid ? 'badge-green' : 'badge-crimson'}">
                 ${val.valid ? '✓ Valid Textbook Voicing' : `${val.errors.length} Rule Issue(s)`}
               </span>
@@ -266,7 +258,7 @@ export function renderSandboxView(container, appState) {
             <span class="badge badge-navy">${val.structure1} → ${val.structure2}</span>
           </div>
           <p style="margin:0 0 0.65rem; font-size:0.82rem; color:var(--ink-muted);">
-            Drag any notehead up or down on the staff, click a staff line/space, use the ▲/▼ buttons, or click keys on the Piano.
+            Hover over any notehead to drag it, click on the staff where you want a voice to move, or hover a note and press <kbd>↑</kbd>/<kbd>↓</kbd>.
           </p>
           <ul class="diagnostic-list">
             ${val.errors.length === 0 && val.warnings.length === 0 ? `
@@ -318,10 +310,13 @@ export function renderSandboxView(container, appState) {
       },
       {
         onPreviewNote: pitch => playNote(pitch, 0.25),
+        onHoverVoice: (chordIdx, voice) => {
+          activeChordIdx = chordIdx;
+          activeVoice = voice;
+        },
         onSelectVoice: (chordIdx, voice) => {
           activeChordIdx = chordIdx;
           activeVoice = voice;
-          render();
         },
         onPlaceNote: (chordIdx, voice, pitch) => {
           activeChordIdx = chordIdx;
@@ -428,20 +423,6 @@ export function renderSandboxView(container, appState) {
       playNote(nextPitch);
       render();
     }
-
-    container.querySelectorAll('[data-voice]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        activeVoice = btn.dataset.voice;
-        playNote(chords[activeChordIdx].voicing[activeVoice]);
-        render();
-      });
-    });
-
-    container.querySelectorAll('[data-step-voice]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        nudgeVoice(btn.dataset.stepVoice, Number(btn.dataset.delta));
-      });
-    });
 
     container.querySelector('#sb-reset-chord').addEventListener('click', () => {
       chords[activeChordIdx].voicing = {
