@@ -28,10 +28,18 @@
       </nav>
 
       <div class="header-controls">
-        <button type="button" id="mute-toggle" class="icon-btn" title="Toggle Audio (M)" aria-pressed="false">
-          <span class="btn-icon" aria-hidden="true">🔊</span>
-          <span class="btn-label">Sound On</span>
-        </button>
+        <div class="volume-control" title="Drag dial up/down or scroll to adjust volume · Double-click to reset">
+          <button type="button" id="mute-toggle" class="volume-mute-btn" title="Toggle Audio (M)" aria-pressed="false" aria-label="Toggle Mute">
+            <span class="btn-icon" aria-hidden="true">🔊</span>
+          </button>
+          <svg id="volume-dial" class="volume-dial" viewBox="0 0 32 32" width="30" height="30" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="75">
+            <path class="dial-track" d="M 7.5 24.5 A 12 12 0 1 1 24.5 24.5" />
+            <path id="volume-arc" class="dial-arc" d="M 7.5 24.5 A 12 12 0 1 1 24.5 24.5" pathLength="100" />
+            <circle class="dial-knob" cx="16" cy="16" r="8.5" />
+            <line id="volume-pointer" class="dial-pointer" x1="16" y1="16" x2="16" y2="9.5" transform="rotate(67.5 16 16)" />
+          </svg>
+          <span id="volume-readout" class="volume-readout">75%</span>
+        </div>
         <button type="button" id="theme-toggle" class="icon-btn" title="Toggle Light/Dark Theme" aria-pressed="false">
           <span class="btn-icon" aria-hidden="true">☾</span>
           <span class="btn-label">Dark</span>

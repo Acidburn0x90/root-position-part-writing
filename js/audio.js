@@ -7,7 +7,18 @@ import { toMidi } from './theory.js';
 let audioCtx = null;
 let sharedMaster = null;
 let muted = false;
+let volume = 0.75;
 let activeStopper = null;
+
+function effectiveGain() {
+  return muted || volume <= 0 ? 0 : Math.pow(volume, 1.6);
+}
+
+function applyMasterGain() {
+  if (sharedMaster && audioCtx) {
+    sharedMaster.gain.setTargetAtTime(effectiveGain(), audioCtx.currentTime, 0.015);
+  }
+}
 
 function ensureContext() {
   if (!audioCtx) {
@@ -23,7 +34,7 @@ function ensureContext() {
     compressor.release.value = 0.12;
 
     sharedMaster = audioCtx.createGain();
-    sharedMaster.gain.value = 0.85;
+    sharedMaster.gain.value = effectiveGain();
     sharedMaster.connect(compressor);
     compressor.connect(audioCtx.destination);
   }
@@ -41,11 +52,24 @@ export function stopAudio() {
 
 export function setMuted(val) {
   muted = Boolean(val);
+  applyMasterGain();
   if (muted) stopAudio();
 }
 
 export function isMuted() {
   return muted;
+}
+
+export function getVolume() {
+  return volume;
+}
+
+export function setVolume(val) {
+  const num = Number(val);
+  volume = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : volume;
+  if (volume > 0 && muted) muted = false;
+  applyMasterGain();
+  return volume;
 }
 
 function midiToFreq(midi) {

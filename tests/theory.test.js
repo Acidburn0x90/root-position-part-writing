@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { getVolume, setVolume } from '../js/audio.js';
 import {
   KEY_ORDER,
   buildTriad,
@@ -128,4 +129,13 @@ test('compound and altered octave intervals classify accurately', () => {
   const p12 = intervalInfo(parsePitch('F2'), parsePitch('C4'));
   assert.equal(p12.isPerfectFifth, true);
   assert.equal(p12.isPerfectOctaveOrUnison, false);
+});
+
+test('audio volume dial clamps cleanly between 0 and 1 without DOM', () => {
+  assert.equal(setVolume(-0.5), 0);
+  assert.equal(getVolume(), 0);
+  assert.equal(setVolume(1.5), 1);
+  assert.equal(getVolume(), 1);
+  assert.equal(setVolume(0.6), 0.6);
+  assert.equal(getVolume(), 0.6);
 });
