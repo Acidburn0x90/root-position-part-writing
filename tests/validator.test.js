@@ -10,7 +10,7 @@ import {
   stepToPitchInKey,
   trebleStepToY,
 } from '../js/staff.js';
-import { KEY_ORDER, diatonicStep, formatPitch, getKey, parsePitch } from '../js/theory.js';
+import { KEY_ORDER, diatonicStep, formatPitch, getKey, parsePitch, toMidi } from '../js/theory.js';
 import {
   buildDefaultVoicing,
   chooseNextBass,
@@ -300,4 +300,35 @@ test('pickTargetVoiceForPoint selects voice by staff divider and nearest notehea
 
   // Low bass -> bass
   assert.equal(pickTargetVoiceForPoint(228, chordNotes), 'bass');
+});
+
+test('buildDefaultVoicing and chooseNextBass avoid Bass/Tenor unisons and initial voice crossing', () => {
+  const majorPairs = [['I', 'I'], ['I', 'IV'], ['I', 'V'], ['V', 'I'], ['I', 'vi'], ['I', 'iii'], ['IV', 'V'], ['vi', 'V'], ['V', 'vi']];
+  const minorPairs = [['i', 'i'], ['i', 'iv'], ['i', 'V'], ['V', 'i'], ['i', 'VI'], ['iv', 'V'], ['V', 'VI']];
+
+  for (const keyId of KEY_ORDER) {
+    const pairs = getKey(keyId).mode === 'major' ? majorPairs : minorPairs;
+    for (const struct of ['close', 'open']) {
+      for (const [n1, n2] of pairs) {
+        const v1 = buildDefaultVoicing(keyId, n1, struct);
+        assert.ok(
+          toMidi(v1.tenor) > toMidi(v1.bass),
+          `Expected Tenor > Bass in ${keyId} ${n1} (${struct}), got T=${formatPitch(v1.tenor)} B=${formatPitch(v1.bass)}`
+        );
+        const bass2 = chooseNextBass(keyId, n2, v1.bass, null, v1.tenor);
+        assert.ok(
+          toMidi(bass2) <= toMidi(v1.tenor),
+          `Expected Bass2 <= Tenor1 in ${keyId} ${n1}->${n2}, got B2=${formatPitch(bass2)} T1=${formatPitch(v1.tenor)}`
+        );
+        const sols = solveProgression(keyId, { numeral: n1, voicing: v1 }, n2, bass2);
+        assert.ok(sols.length > 0, `Expected valid solution for ${keyId} ${n1}->${n2}`);
+      }
+    }
+  }
+
+  // Specifically verify F major I (open) -> iii has smooth stepwise Tenor motion (F3 -> E3)
+  const fI = buildDefaultVoicing('F', 'I', 'open');
+  const fBass2 = chooseNextBass('F', 'iii', fI.bass, null, fI.tenor);
+  const fSols = solveProgression('F', { numeral: 'I', voicing: fI }, 'iii', fBass2);
+  assert.ok(fSols[0].validation.totalDistance <= 2, `Expected <=2st total motion, got ${fSols[0].validation.totalDistance}`);
 });

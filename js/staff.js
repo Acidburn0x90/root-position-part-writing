@@ -244,10 +244,10 @@ export function renderGrandStaff(container, state, callbacks = {}) {
   svg.appendChild(
     svgEl('rect', {
       x: leftPad,
-      y: 6,
+      y: 2,
       width: badgeW,
-      height: 20,
-      rx: 10,
+      height: 18,
+      rx: 9,
       fill: isMinor ? 'var(--amber-soft)' : 'var(--navy-soft)',
       stroke: isMinor ? 'var(--amber)' : 'var(--navy)',
       'stroke-width': 1,
@@ -258,9 +258,9 @@ export function renderGrandStaff(container, state, callbacks = {}) {
       'text',
       {
         x: leftPad + badgeW / 2,
-        y: 19.5,
+        y: 14.5,
         fill: isMinor ? 'var(--amber)' : 'var(--navy)',
-        'font-size': '11',
+        'font-size': '10.5',
         'font-weight': '700',
         'text-anchor': 'middle',
       },

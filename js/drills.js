@@ -133,7 +133,7 @@ export function renderDrillsView(container, appState) {
       const [n1, n2, cat] = pickRandom(key.mode === 'major' ? IDENTIFY_PAIRS_MAJOR : IDENTIFY_PAIRS_MINOR);
       const c1 = { numeral: n1, voicing: buildDefaultVoicing(keyId, n1, 'close') };
       const preferDir = n1 === 'I' && n2 === 'iii' ? 'up' : n1 === 'vi' && n2 === 'V' ? 'down' : null;
-      const bass2 = chooseNextBass(keyId, n2, c1.voicing.bass, preferDir);
+      const bass2 = chooseNextBass(keyId, n2, c1.voicing.bass, preferDir, c1.voicing.tenor);
       const motion = classifyRootMotion(keyId, n1, n2, c1.voicing.bass, bass2);
 
       // Build 4 distinct directional rule choices
@@ -181,7 +181,7 @@ export function renderDrillsView(container, appState) {
       const key = getKey(keyId);
       const [n1, n2, cat] = pickRandom(key.mode === 'major' ? IDENTIFY_PAIRS_MAJOR : IDENTIFY_PAIRS_MINOR);
       const c1 = { numeral: n1, voicing: buildDefaultVoicing(keyId, n1, Math.random() < 0.5 ? 'close' : 'open') };
-      const bass2 = chooseNextBass(keyId, n2, c1.voicing.bass);
+      const bass2 = chooseNextBass(keyId, n2, c1.voicing.bass, null, c1.voicing.tenor);
       // Start Chord 2 upper voices equal to Chord 1 so user moves them into place
       const c2 = {
         numeral: n2,

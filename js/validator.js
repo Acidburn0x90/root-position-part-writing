@@ -615,13 +615,13 @@ export function buildDefaultVoicing(keyId, numeral, structure = 'close', bassOct
   const triad = buildTriad(keyId, numeral);
   const key = getKey(keyId);
 
-  // Pick a comfortable bass pitch inside E2..C4 (preferring around F2..E3)
+  // Pick a comfortable low-mid bass pitch inside E2..D3 (MIDI 40–50) so Bass stays cleanly below Tenor
   let bass = null;
-  const candidateOctaves = bassOctavePref ? [bassOctavePref, 3, 2] : [3, 2];
+  const candidateOctaves = bassOctavePref ? [bassOctavePref, 2, 3] : [2, 3];
   for (const oct of candidateOctaves) {
     const p = { ...triad.root, octave: oct };
     const m = toMidi(p);
-    if (m >= 43 && m <= 55) {
+    if (m >= 40 && m <= 50) {
       bass = p;
       break;
     }
@@ -655,8 +655,19 @@ export function buildDefaultVoicing(keyId, numeral, structure = 'close', bassOct
     throw new Error(`No default voicing found for ${key.name} ${numeral}`);
   }
 
-  // Prefer mid-range soprano (G4–D5, MIDI 67–74)
-  pool.sort((a, b) => Math.abs(toMidi(a.soprano) - 70) - Math.abs(toMidi(b.soprano) - 70));
+  // Prefer no adjacent unisons (especially B-T >= 5 semitones) and mid-range soprano (~G4–C5)
+  const scoreVoicing = v => {
+    const tb = toMidi(v.tenor) - toMidi(v.bass);
+    const at = toMidi(v.alto) - toMidi(v.tenor);
+    const sa = toMidi(v.soprano) - toMidi(v.alto);
+    let penalty = Math.abs(toMidi(v.soprano) - 70);
+    if (tb === 0) penalty += 1000;
+    else if (tb < 5) penalty += 150;
+    if (at === 0) penalty += 300;
+    if (sa === 0) penalty += 300;
+    return penalty;
+  };
+  pool.sort((a, b) => scoreVoicing(a) - scoreVoicing(b));
   return pool[0];
 }
 
@@ -694,9 +705,10 @@ function enumerateUpperVoicings(triad, bass) {
 }
 
 /**
- * Picks a natural root-position bass note for numeral2 following bass1.
+ * Picks a natural root-position bass note for numeral2 following bass1,
+ * avoiding rising above tenor1 when no direction is forced.
  */
-export function chooseNextBass(keyId, numeral2, bass1, preferDirection = null) {
+export function chooseNextBass(keyId, numeral2, bass1, preferDirection = null, tenor1 = null) {
   const triad2 = buildTriad(keyId, numeral2);
   const options = [];
   for (let oct = 2; oct <= 4; oct++) {
@@ -707,21 +719,21 @@ export function chooseNextBass(keyId, numeral2, bass1, preferDirection = null) {
     }
   }
   if (!bass1) return options[0];
-  options.sort((a, b) => {
-    const da = Math.abs(toMidi(a) - toMidi(bass1));
-    const db = Math.abs(toMidi(b) - toMidi(bass1));
+  const tenorMidi = tenor1 ? toMidi(tenor1) : null;
+  const scoreBass = p => {
+    const d = Math.abs(toMidi(p) - toMidi(bass1));
+    let pen = d;
     if (preferDirection === 'up') {
-      const aOk = toMidi(a) >= toMidi(bass1) ? 0 : 100;
-      const bOk = toMidi(b) >= toMidi(bass1) ? 0 : 100;
-      return (aOk + da) - (bOk + db);
+      if (toMidi(p) < toMidi(bass1)) pen += 100;
+    } else if (preferDirection === 'down') {
+      if (toMidi(p) > toMidi(bass1)) pen += 100;
+    } else if (tenorMidi !== null) {
+      if (toMidi(p) > tenorMidi) pen += 200;
+      else if (toMidi(p) === tenorMidi) pen += 40;
     }
-    if (preferDirection === 'down') {
-      const aOk = toMidi(a) <= toMidi(bass1) ? 0 : 100;
-      const bOk = toMidi(b) <= toMidi(bass1) ? 0 : 100;
-      return (aOk + da) - (bOk + db);
-    }
-    return da - db;
-  });
+    return pen;
+  };
+  options.sort((a, b) => scoreBass(a) - scoreBass(b));
   return options[0];
 }
 
