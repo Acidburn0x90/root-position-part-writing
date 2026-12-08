@@ -29,6 +29,12 @@ export const VOICE_STEP_BOUNDS = {
   bass: [15, 29],    // D2 .. D4 (textbook E2–C4)
 };
 
+export function formatKeyPrefix(keyId) {
+  const key = getKey(keyId);
+  const tonic = key.mode === 'minor' ? key.tonic.toLowerCase() : key.tonic.toUpperCase();
+  return `${tonic}${formatAccidental(key.acc)}:`;
+}
+
 export function stepToPitchInKey(step, keyId, numeral = null) {
   const key = getKey(keyId);
   const pitch = fromDiatonicStep(step, 0);
@@ -209,7 +215,37 @@ export function renderGrandStaff(container, state, callbacks = {}) {
     )
   );
 
-  // 3. Key Signature
+  // 3. Key Badge (top-left) & Key Signature
+  const isMinor = key.mode === 'minor';
+  const badgeText = `Key: ${key.name}`;
+  const badgeW = Math.max(92, badgeText.length * 7.2 + 18);
+  svg.appendChild(
+    svgEl('rect', {
+      x: leftPad,
+      y: 6,
+      width: badgeW,
+      height: 20,
+      rx: 10,
+      fill: isMinor ? 'var(--amber-soft)' : 'var(--navy-soft)',
+      stroke: isMinor ? 'var(--amber)' : 'var(--navy)',
+      'stroke-width': 1,
+    })
+  );
+  svg.appendChild(
+    svgEl(
+      'text',
+      {
+        x: leftPad + badgeW / 2,
+        y: 19.5,
+        fill: isMinor ? 'var(--amber)' : 'var(--navy)',
+        'font-size': '11',
+        'font-weight': '700',
+        'text-anchor': 'middle',
+      },
+      badgeText
+    )
+  );
+
   const sharpTrebleSteps = [38, 35]; // F5, C5
   const sharpBassSteps = [24, 21];   // F3, C3
   const flatTrebleSteps = [34, 37];  // B4, E5
@@ -226,6 +262,23 @@ export function renderGrandStaff(container, state, callbacks = {}) {
 
   // Compute chord X positions
   const chordXs = chords.map((_, idx) => firstChordX + idx * chordSpacing);
+
+  // Textbook Roman-numeral key prefix (e.g., "a:" or "C:")
+  if (chords.length > 0) {
+    svg.appendChild(
+      svgEl(
+        'text',
+        {
+          x: firstChordX - 48,
+          y: 270,
+          class: 'staff-roman',
+          'text-anchor': 'end',
+          fill: isMinor ? 'var(--amber)' : 'var(--ink-muted)',
+        },
+        formatKeyPrefix(state.keyId)
+      )
+    );
+  }
 
   // 4. Voice-Leading Arrows & Common-Tone Ties (drawn underneath noteheads)
   const showArrows = state.showArrows ?? chords.length >= 2;

@@ -5,6 +5,7 @@ import { LESSONS } from '../js/lessons.js';
 import {
   VOICE_STEP_BOUNDS,
   bassStepToY,
+  formatKeyPrefix,
   stepToPitchInKey,
   trebleStepToY,
 } from '../js/staff.js';
@@ -269,4 +270,11 @@ test('staff bounds cover full Tenor (C3-G4) and Alto (F3-D5) ranges without staf
   assert.equal(formatPitch(stepToPitchInKey(diatonicStep(parsePitch('G4')), 'a', 'V')), 'G♯4');
   assert.equal(formatPitch(stepToPitchInKey(diatonicStep(parsePitch('D4')), 'e', 'V')), 'D♯4');
   assert.equal(formatPitch(stepToPitchInKey(diatonicStep(parsePitch('C4')), 'd', 'V')), 'C♯4');
+
+  // Textbook key prefixes
+  assert.equal(formatKeyPrefix('C'), 'C:');
+  assert.equal(formatKeyPrefix('Bb'), 'B♭:');
+  assert.equal(formatKeyPrefix('a'), 'a:');
+  assert.equal(formatKeyPrefix('e'), 'e:');
+  assert.equal(formatKeyPrefix('d'), 'd:');
 });
