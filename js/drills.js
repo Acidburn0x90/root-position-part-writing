@@ -271,7 +271,6 @@ export function renderDrillsView(container, appState) {
 
           <div class="control-row">
             <button type="button" class="btn btn-sm ${showHint ? 'btn-primary' : ''}" id="drill-hint">💡 Directional Hint</button>
-            <button type="button" class="btn btn-sm" id="drill-next">New Question →</button>
           </div>
         </div>
       </div>
@@ -307,13 +306,23 @@ export function renderDrillsView(container, appState) {
               return `<button type="button" class="${cls}" data-choice="${idx}" ${selectedChoice !== null ? 'disabled' : ''}>${ch}</button>`;
             }).join('')}
           </div>
+          <div class="control-row" style="margin-top: 0.75rem; justify-content: flex-end;">
+            <button type="button" class="btn ${selectedChoice !== null ? 'btn-primary' : 'btn-sm'}" data-next-question>
+              ${selectedChoice !== null ? 'Next Question →' : 'Skip Question →'}
+            </button>
+          </div>
         ` : `
           <div class="control-row" style="margin-top: 0.8rem; justify-content: space-between;">
             <div class="control-row">
-              <button type="button" class="btn btn-primary" id="drill-check">Check Voicing</button>
+              <button type="button" class="btn ${feedback?.ok ? '' : 'btn-primary'}" id="drill-check">Check Voicing</button>
               <button type="button" class="btn btn-sm" id="drill-play">▶ Hear Voicing</button>
             </div>
-            <button type="button" class="btn btn-sm" id="drill-show-sol">Show Textbook Solution</button>
+            <div class="control-row">
+              <button type="button" class="btn btn-sm" id="drill-show-sol">Show Textbook Solution</button>
+              <button type="button" class="btn ${feedback?.ok ? 'btn-primary' : 'btn-sm'}" data-next-question>
+                Next Question →
+              </button>
+            </div>
           </div>
         `}
 
@@ -387,9 +396,15 @@ export function renderDrillsView(container, appState) {
       render();
     });
 
-    container.querySelector('#drill-next').addEventListener('click', () => {
+    const advanceQuestion = () => {
       nextQuestion();
       render();
+    };
+    appState.onNextQuestion = () => {
+      if (feedback !== null || selectedChoice !== null) advanceQuestion();
+    };
+    container.querySelectorAll('[data-next-question]').forEach(btn => {
+      btn.addEventListener('click', advanceQuestion);
     });
 
     function nudgeDrillVoice(voice, delta) {

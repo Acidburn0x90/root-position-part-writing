@@ -20,6 +20,7 @@ const appState = {
   playCurrent: null,
   onVoiceKey: null,
   onNudge: null,
+  onNextQuestion: null,
   navigate(viewName) {
     if (!VIEWS[viewName]) return;
     window.location.hash = `#${viewName}`;
@@ -37,6 +38,7 @@ function mountView() {
   appState.playCurrent = null;
   appState.onVoiceKey = null;
   appState.onNudge = null;
+  appState.onNextQuestion = null;
 
   document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.view === view);
@@ -115,6 +117,9 @@ window.addEventListener('keydown', evt => {
   } else if (evt.key === 'ArrowDown' && appState.onNudge) {
     evt.preventDefault();
     appState.onNudge(-1);
+  } else if (evt.key === 'Enter' && appState.onNextQuestion) {
+    evt.preventDefault();
+    appState.onNextQuestion();
   }
 });
 
