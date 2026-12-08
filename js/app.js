@@ -43,7 +43,17 @@ function mountView() {
   });
 
   const container = document.getElementById('app-view');
-  VIEWS[view](container, appState);
+  try {
+    VIEWS[view](container, appState);
+  } catch (err) {
+    console.error(`Failed to render view "${view}":`, err);
+    container.innerHTML = `
+      <div class="card">
+        <div class="card-title"><span>Unable to load view</span></div>
+        <p style="margin:0; color:var(--crimson); font-size:0.9rem;">${err?.message ?? String(err)}</p>
+      </div>
+    `;
+  }
 }
 
 // Theme initialization & toggle

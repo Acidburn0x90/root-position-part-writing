@@ -30,7 +30,7 @@ function v(bass, tenor, alto, soprano) {
 }
 
 // Curated Spot & Fix scenarios covering all classic Tonal Harmony Ch. 6 traps
-const BROKEN_SCENARIOS = [
+export const BROKEN_SCENARIOS = [
   {
     keyId: 'C',
     category: 'second-seventh',
@@ -48,7 +48,7 @@ const BROKEN_SCENARIOS = [
   {
     keyId: 'G',
     category: 'fourth-fifth',
-    prompt: 'Fix the unresolved Soprano leading tone (F♯4 → D4) in V → I.',
+    prompt: 'Fix the unresolved Soprano leading tone (F♯4 → D5) in V → I.',
     c1: { numeral: 'V', voicing: v('D3', 'A3', 'D4', 'F#4') },
     c2: { numeral: 'I', voicing: v('G2', 'B3', 'G4', 'D5') },
   },

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { BROKEN_SCENARIOS } from '../js/drills.js';
+import { LESSONS } from '../js/lessons.js';
 import { KEY_ORDER, getKey, parsePitch } from '../js/theory.js';
 import {
   buildDefaultVoicing,
@@ -185,5 +187,54 @@ test('solveProgression produces valid textbook solutions across all 8 keys and a
         assert.equal(sol.validation.valid, true);
       }
     }
+  }
+});
+
+test('all lesson slides and broken drill scenarios validate cleanly without throwing', () => {
+  const intentionalTraps = new Set([
+    'foundations:2:A',      // Lesson 1 Slide 3 chordsA (parallel 5ths/8ves)
+    'second-seventh:1:A', // Lesson 5 Slide 2 chordsA (minor V->VI A2 trap)
+  ]);
+
+  for (const lesson of LESSONS) {
+    lesson.slides.forEach((slide, sIdx) => {
+      const pairs = [];
+      if (slide.chords) pairs.push(['default', slide.chords]);
+      if (slide.flipDirection) {
+        pairs.push(['up', slide.flipDirection.chordsUp]);
+        pairs.push(['down', slide.flipDirection.chordsDown]);
+      }
+      if (slide.togglePair) {
+        pairs.push(['A', slide.togglePair.chordsA]);
+        pairs.push(['B', slide.togglePair.chordsB]);
+      }
+
+      for (const [variant, pair] of pairs) {
+        const res = validateProgression(slide.keyId, pair[0], pair[1]);
+        const key = `${lesson.id}:${sIdx}:${variant}`;
+        if (intentionalTraps.has(key)) {
+          assert.equal(res.valid, false, `Expected intentional trap ${key} to be invalid`);
+        } else {
+          assert.equal(
+            res.valid,
+            true,
+            `Expected lesson slide ${key} to be valid, got: ${res.errors.map(e => e.message).join('; ')}`
+          );
+        }
+
+        if (lesson.id === 'fourth-fifth' && sIdx === 2 && variant === 'A') {
+          assert.equal(res.methodDetected, '4th/5th — Method 3 (3rd→3rd Close↔Open)');
+          assert.equal(res.structure1, 'close');
+          assert.equal(res.structure2, 'open');
+        }
+      }
+    });
+  }
+
+  for (const scen of BROKEN_SCENARIOS) {
+    const res = validateProgression(scen.keyId, scen.c1, scen.c2);
+    assert.equal(res.valid, false, `Expected broken drill "${scen.prompt}" to be invalid`);
+    const fixes = solveProgression(scen.keyId, scen.c1, scen.c2.numeral, scen.c2.voicing.bass);
+    assert.ok(fixes.length > 0, `Expected at least one valid fix for "${scen.prompt}"`);
   }
 });

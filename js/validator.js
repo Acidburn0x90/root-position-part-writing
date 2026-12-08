@@ -599,7 +599,8 @@ function detectMethod(keyId, chord1, chord2, motion, vm, s1, s2) {
     return heldCount === 2 ? '3rd/6th — Hold 2 Common Tones + Step' : '3rd/6th — Alternative Voicing';
   }
   if (motion.isDeceptive) {
-    return 'Deceptive V → vi/VI — Doubled 3rd';
+    const thirdCount = VOICES.filter(v => chord2.voicing[v] && sameLetterAcc(chord2.voicing[v], triad2.third)).length;
+    return thirdCount === 2 ? 'Deceptive V → vi/VI — Doubled 3rd' : 'Deceptive V → vi/VI — Non-Standard Doubling';
   }
   if (dirs.every(d => d !== 'same' && d !== vm.bass.direction)) {
     return '2nd/7th — Contrary Motion to Bass';

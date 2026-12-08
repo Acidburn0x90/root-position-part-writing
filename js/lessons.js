@@ -16,7 +16,7 @@ function v(bass, tenor, alto, soprano) {
   };
 }
 
-const LESSONS = [
+export const LESSONS = [
   {
     id: 'foundations',
     num: 'Lesson 1',
@@ -29,8 +29,8 @@ const LESSONS = [
         body: 'In four-part chorale writing, Soprano and Alto share the treble staff (stems up / down), while Tenor and Bass share the bass staff. Keep adjacent upper voices (S–A and A–T) within an octave. If Soprano to Tenor is less than an octave, the chord is Close; an octave or more is Open.',
         keyId: 'C',
         chords: [
-          { numeral: 'I (Close)', voicing: v('C3', 'G3', 'C4', 'E4'), structure: 'close' },
-          { numeral: 'I (Open)', voicing: v('C3', 'E3', 'C4', 'G4'), structure: 'open' },
+          { numeral: 'I', voicing: v('C3', 'G3', 'C4', 'E4'), structure: 'close' },
+          { numeral: 'I', voicing: v('C3', 'E3', 'C4', 'G4'), structure: 'open' },
         ],
         showOverlap: false,
       },
@@ -54,8 +54,8 @@ const LESSONS = [
           labelA: 'Broken (Parallel 5ths & 8ves ❌)',
           labelB: 'Textbook (Contrary Motion ✓)',
           chordsA: [
-            { numeral: 'IV', voicing: v('F2', 'C3', 'F3', 'A3') },
-            { numeral: 'V', voicing: v('G2', 'D3', 'G3', 'B3') },
+            { numeral: 'IV', voicing: v('F2', 'C4', 'F4', 'A4') },
+            { numeral: 'V', voicing: v('G2', 'D4', 'G4', 'B4') },
           ],
           chordsB: [
             { numeral: 'IV', voicing: v('F2', 'C4', 'F4', 'A4') },
@@ -108,7 +108,7 @@ const LESSONS = [
           labelDown: 'Bass ↓4th (I → V)',
           chordsUp: [
             { numeral: 'I', voicing: v('C3', 'G3', 'C4', 'E4') },
-            { numeral: 'IV', voicing: v('F2', 'A3', 'C4', 'F4') },
+            { numeral: 'IV', voicing: v('F3', 'A3', 'C4', 'F4') },
           ],
           chordsDown: [
             { numeral: 'I', voicing: v('C3', 'G3', 'E4', 'C5') },
@@ -127,7 +127,7 @@ const LESSONS = [
           labelDown: 'Bass ↓4th (I → V): Upper 3 ALL ↑',
           chordsUp: [
             { numeral: 'I', voicing: v('F2', 'C4', 'F4', 'A4') },
-            { numeral: 'IV', voicing: v('Bb2', 'Bb3', 'D4', 'G4') },
+            { numeral: 'IV', voicing: v('Bb2', 'Bb3', 'D4', 'F4') },
           ],
           chordsDown: [
             { numeral: 'I', voicing: v('F3', 'A3', 'C4', 'F4') },
@@ -145,7 +145,7 @@ const LESSONS = [
           labelB: 'V → I Inner Frustrated 7̂ ↓ 5̂',
           chordsA: [
             { numeral: 'I', voicing: v('C3', 'G3', 'C4', 'E4') },
-            { numeral: 'IV', voicing: v('F2', 'A3', 'C4', 'F4') },
+            { numeral: 'IV', voicing: v('F2', 'F3', 'C4', 'A4') },
           ],
           chordsB: [
             { numeral: 'V', voicing: v('G2', 'G3', 'B3', 'D4') },
@@ -406,13 +406,19 @@ export function renderLessonsView(container, appState) {
     const playFn = () => {
       playProgression(chords, 68, idx => {
         playingIdx = idx;
-        renderGrandStaff(container.querySelector('#lesson-staff'), {
+        const staffEl = container.querySelector('#lesson-staff');
+        if (!staffEl) return;
+        renderGrandStaff(staffEl, {
           keyId: slide.keyId,
-          chords: displayChords,
+          chords: displayChords.map((c, cIdx) => ({
+            ...c,
+            structure: cIdx === 0 ? validation.structure1 : validation.structure2,
+          })),
           activeChordIndex: playingIdx,
           bassOnlyIndices,
           validation: animStep === 2 ? validation : null,
           showArrows: animStep === 2,
+          highlightPair: validation.errors.find(e => e.voices?.length === 2)?.voices ?? null,
         });
       });
     };
