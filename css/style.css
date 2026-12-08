@@ -414,6 +414,7 @@ select, .select-input {
 
 .staff-svg.interactive {
   cursor: crosshair;
+  touch-action: none;
 }
 
 .staff-line {

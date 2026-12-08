@@ -2,6 +2,8 @@
 
 An interactive Music Theory I web app for learning four-part (SATB) root-position part writing based on Kostka, Payne, and Almén — *Tonal Harmony*, 9th Edition (Chapters 5–6), styled after **musictheory.net**.
 
+**Live Site:** https://acidburn0x90.github.io/root-position-part-writing/
+
 ## Run Locally
 
 No build step or runtime dependencies required:

@@ -332,3 +332,39 @@ test('buildDefaultVoicing and chooseNextBass avoid Bass/Tenor unisons and initia
   const fSols = solveProgression('F', { numeral: 'I', voicing: fI }, 'iii', fBass2);
   assert.ok(fSols[0].validation.totalDistance <= 2, `Expected <=2st total motion, got ${fSols[0].validation.totalDistance}`);
 });
+
+test('missing-voice defensive guard returns invalid without throwing', () => {
+  const res = validateProgression(
+    'C',
+    { numeral: 'I', voicing: { bass: parsePitch('C3'), tenor: parsePitch('G3'), alto: parsePitch('C4'), soprano: parsePitch('E4') } },
+    { numeral: 'IV', voicing: { bass: parsePitch('F2'), tenor: null, alto: parsePitch('C4'), soprano: parsePitch('F4') } }
+  );
+  assert.equal(res.valid, false);
+  assert.equal(res.methodDetected, 'Incomplete Input');
+});
+
+test('exhaustive 255-pair sweep across all 8 keys and minor VI->V doubled-3rd support', () => {
+  let pairCount = 0;
+  for (const keyId of KEY_ORDER) {
+    const key = getKey(keyId);
+    for (const n1 of key.numerals) {
+      for (const n2 of key.numerals) {
+        pairCount += 1;
+        const isMinorViToV = key.mode === 'minor' && n1 === 'VI' && n2 === 'V';
+        const c1 = {
+          numeral: n1,
+          voicing: buildDefaultVoicing(keyId, n1, 'close', null, { doubleThird: isMinorViToV }),
+        };
+        const bass2 = chooseNextBass(keyId, n2, c1.voicing.bass, null, c1.voicing.tenor);
+        const sols = solveProgression(keyId, c1, n2, bass2);
+        assert.ok(sols.length > 0, `Expected >=1 solution for ${keyId}: ${n1} -> ${n2}`);
+        assert.equal(sols[0].validation.valid, true);
+
+        if (isMinorViToV) {
+          assert.equal(sols[0].validation.warnings.length, 0, `Expected 0 warnings for ${keyId}: VI -> V`);
+        }
+      }
+    }
+  }
+  assert.equal(pairCount, 255);
+});

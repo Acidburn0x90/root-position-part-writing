@@ -107,12 +107,15 @@ export function intervalInfo(a, b) {
   const simpleSemitones = generic === 1 ? semitones : semitones - octaves * 12;
 
   let quality;
-  if (generic === 8 && semitones === 12) {
-    quality = 'P8';
-  } else if (generic > 8 && simpleGeneric === 8) {
-    quality = 'P8';
-  } else if (generic > 1 && (generic - 1) % 7 === 0 && semitones % 12 === 0) {
+  const isPerfectOctaveOrUnison = (generic - 1) % 7 === 0 && semitones % 12 === 0;
+  if (isPerfectOctaveOrUnison) {
     quality = `P${generic}`;
+  } else if ((generic - 1) % 7 === 0) {
+    // Compound or simple augmented/diminished unison/octave (e.g., d8=11st, A8=13st, A15=25st)
+    const diff = semitones - octaves * 12;
+    if (diff === 1) quality = `A${generic}`;
+    else if (diff === -1) quality = `d${generic}`;
+    else quality = `${generic} (${semitones}st)`;
   } else {
     quality = QUALITY_TABLE[simpleGeneric]?.[simpleSemitones] ?? `${generic} (${semitones}st)`;
   }
@@ -127,7 +130,7 @@ export function intervalInfo(a, b) {
     quality,
     isPerfectFifth: simpleGeneric === 5 && simpleSemitones === 7,
     isDiminishedFifth: simpleGeneric === 5 && simpleSemitones === 6,
-    isPerfectOctaveOrUnison: (generic - 1) % 7 === 0 && semitones % 12 === 0,
+    isPerfectOctaveOrUnison,
     isAugmentedSecond: generic === 2 && semitones === 3,
     isTritone: (simpleGeneric === 4 && simpleSemitones === 6) || (simpleGeneric === 5 && simpleSemitones === 6),
     label: direction === 'same' ? '→ hold' : `${arrow}${quality}`,

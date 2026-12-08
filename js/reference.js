@@ -22,11 +22,13 @@ export function renderReferenceView(container, appState) {
   let n1 = 'I';
   let n2 = 'IV';
   let bassDir = 'up';
+  let playingIdx = -1;
 
   function render() {
     const key = getKey(keyId);
-    const c1 = { numeral: n1, voicing: buildDefaultVoicing(keyId, n1, 'close') };
-    const bass2 = chooseNextBass(keyId, n2, c1.voicing.bass, bassDir);
+    const isMinorViToV = key.mode === 'minor' && n1 === 'VI' && n2 === 'V';
+    const c1 = { numeral: n1, voicing: buildDefaultVoicing(keyId, n1, 'close', null, { doubleThird: isMinorViToV }) };
+    const bass2 = chooseNextBass(keyId, n2, c1.voicing.bass, bassDir, c1.voicing.tenor);
     const sols = solveProgression(keyId, c1, n2, bass2);
     const c2 = { numeral: n2, voicing: sols[0]?.voicing ?? buildDefaultVoicing(keyId, n2, 'close') };
     const motion = classifyRootMotion(keyId, n1, n2, c1.voicing.bass, c2.voicing.bass);
@@ -207,12 +209,19 @@ export function renderReferenceView(container, appState) {
       </div>
     `;
 
-    renderGrandStaff(container.querySelector('#ref-staff'), {
-      keyId,
-      chords: [c1, c2],
-      validation: sols[0]?.validation ?? null,
-      showArrows: true,
-    });
+    const renderRefStaff = () => {
+      const el = container.querySelector('#ref-staff');
+      if (!el) return;
+      renderGrandStaff(el, {
+        keyId,
+        chords: [c1, c2],
+        activeChordIndex: playingIdx,
+        validation: sols[0]?.validation ?? null,
+        showArrows: true,
+      });
+    };
+
+    renderRefStaff();
 
     container.querySelector('#ref-key').addEventListener('change', e => {
       keyId = e.target.value;
@@ -236,7 +245,12 @@ export function renderReferenceView(container, appState) {
       });
     });
 
-    const playFn = () => playProgression([c1, c2], 70);
+    const playFn = () => {
+      playProgression([c1, c2], 70, idx => {
+        playingIdx = idx;
+        renderRefStaff();
+      });
+    };
     appState.playCurrent = playFn;
     container.querySelector('#ref-play').addEventListener('click', playFn);
     container.querySelector('#ref-print').addEventListener('click', () => window.print());

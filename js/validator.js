@@ -205,8 +205,8 @@ export function validateChord(keyId, numeral, voicing, options = {}) {
     );
   }
 
-  if (options.isDeceptiveTarget) {
-    if (counts.third !== 2) {
+  if (options.isDeceptiveTarget || options.allowDoubledThird) {
+    if (options.isDeceptiveTarget && counts.third !== 2) {
       warnings.push(
         makeDiag(
           'warning',
@@ -260,8 +260,12 @@ export function validateProgression(keyId, chord1, chord2, options = {}) {
   const allowIncompleteTonic =
     options.allowIncompleteTonic ??
     (chord1.numeral === 'V' && (chord2.numeral === 'I' || chord2.numeral === 'i'));
+  const isMinorSubmediantToDom =
+    getKey(keyId).mode === 'minor' && chord1.numeral === 'VI' && chord2.numeral === 'V';
 
-  const c1Res = validateChord(keyId, chord1.numeral, chord1.voicing);
+  const c1Res = validateChord(keyId, chord1.numeral, chord1.voicing, {
+    allowDoubledThird: isMinorSubmediantToDom,
+  });
   const c2Res = validateChord(keyId, chord2.numeral, chord2.voicing, {
     allowIncompleteTonic,
     isDeceptiveTarget: motion.isDeceptive,
@@ -276,6 +280,24 @@ export function validateProgression(keyId, chord1, chord2, options = {}) {
   for (const d of c1Res.warnings) warnings.push({ ...d, chord: 1, message: `Chord 1: ${d.message}` });
   for (const d of c2Res.warnings) warnings.push({ ...d, chord: 2, message: `Chord 2: ${d.message}` });
   for (const d of c2Res.infos) infos.push({ ...d, chord: 2 });
+
+  if (
+    c1Res.errors.some(e => e.code === 'missing-voice') ||
+    c2Res.errors.some(e => e.code === 'missing-voice')
+  ) {
+    return {
+      valid: false,
+      errors,
+      warnings,
+      infos,
+      motion,
+      methodDetected: 'Incomplete Input',
+      voiceMotions: {},
+      totalDistance: 0,
+      structure1: c1Res.structure,
+      structure2: c2Res.structure,
+    };
+  }
 
   // Per-voice motion analysis
   const voiceMotions = {};
@@ -611,7 +633,7 @@ function detectMethod(keyId, chord1, chord2, motion, vm, s1, s2) {
 /**
  * Generates a clean, valid, in-range starting SATB voicing for any key and Roman numeral.
  */
-export function buildDefaultVoicing(keyId, numeral, structure = 'close', bassOctavePref = null) {
+export function buildDefaultVoicing(keyId, numeral, structure = 'close', bassOctavePref = null, options = {}) {
   const triad = buildTriad(keyId, numeral);
   const key = getKey(keyId);
 
@@ -638,16 +660,17 @@ export function buildDefaultVoicing(keyId, numeral, structure = 'close', bassOct
   }
 
   // Enumerate all valid upper-voice combinations and pick the most balanced
+  const allowDoubledThird = Boolean(options.doubleThird);
   const candidates = enumerateUpperVoicings(triad, bass);
   const matching = candidates.filter(v => {
-    const res = validateChord(keyId, numeral, v);
-    return res.valid && res.warnings.length === 0 && res.structure === structure;
+    const res = validateChord(keyId, numeral, v, { allowDoubledThird });
+    return res.valid && res.warnings.length === 0 && res.structure === structure && (!allowDoubledThird || res.counts.third === 2);
   });
 
   const pool = matching.length > 0
     ? matching
     : candidates.filter(v => {
-        const res = validateChord(keyId, numeral, v);
+        const res = validateChord(keyId, numeral, v, { allowDoubledThird });
         return res.valid && res.warnings.length === 0;
       });
 

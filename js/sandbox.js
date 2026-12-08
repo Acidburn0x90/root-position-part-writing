@@ -10,9 +10,11 @@ import {
   diatonicStep,
   formatPitch,
   getKey,
+  toMidi,
 } from './theory.js';
 import {
   VOICE_LABELS,
+  VOICE_RANGES,
   buildDefaultVoicing,
   chooseNextBass,
   nudgeVoicePitch,
@@ -39,7 +41,7 @@ export function renderSandboxView(container, appState) {
   let numeral1 = 'I';
   let numeral2 = 'IV';
   let structure1 = 'close';
-  let bassDirPref = null;
+  let presetIdx = 0;
   let activeChordIdx = 1; // 1 in 2-chord mode, or 1..3 in 4-chord mode
   let activeVoice = 'soprano';
   let showHints = false;
@@ -60,8 +62,9 @@ export function renderSandboxView(container, appState) {
         { numeral: numeral2, voicing: structuredClone(seed.voicing2) },
       ];
     } else {
-      const c1 = { numeral: numeral1, voicing: buildDefaultVoicing(keyId, numeral1, structure1) };
-      const bass2 = chooseNextBass(keyId, numeral2, c1.voicing.bass, bassDirPref);
+      const isMinorViToV = getKey(keyId).mode === 'minor' && numeral1 === 'VI' && numeral2 === 'V';
+      const c1 = { numeral: numeral1, voicing: buildDefaultVoicing(keyId, numeral1, structure1, null, { doubleThird: isMinorViToV }) };
+      const bass2 = chooseNextBass(keyId, numeral2, c1.voicing.bass, null, c1.voicing.tenor);
       const sols = solveProgression(keyId, c1, numeral2, bass2);
       const c2Voicing = sols[0]?.voicing ?? buildDefaultVoicing(keyId, numeral2, structure1);
       chords = [c1, { numeral: numeral2, voicing: { ...c2Voicing, bass: bass2 } }];
@@ -72,11 +75,12 @@ export function renderSandboxView(container, appState) {
   }
 
   function initFourChord(numerals) {
-    const first = { numeral: numerals[0], voicing: buildDefaultVoicing(keyId, numerals[0], structure1) };
+    const isMinorViToV = getKey(keyId).mode === 'minor' && numerals[0] === 'VI' && numerals[1] === 'V';
+    const first = { numeral: numerals[0], voicing: buildDefaultVoicing(keyId, numerals[0], structure1, null, { doubleThird: isMinorViToV }) };
     const list = [first];
     for (let i = 1; i < numerals.length; i++) {
       const prev = list[i - 1];
-      const bassNext = chooseNextBass(keyId, numerals[i], prev.voicing.bass);
+      const bassNext = chooseNextBass(keyId, numerals[i], prev.voicing.bass, null, prev.voicing.tenor);
       const sols = solveProgression(keyId, prev, numerals[i], bassNext);
       const nextVoicing = sols[0]?.voicing ?? buildDefaultVoicing(keyId, numerals[i], 'close');
       list.push({ numeral: numerals[i], voicing: { ...nextVoicing, bass: bassNext } });
@@ -168,7 +172,7 @@ export function renderSandboxView(container, appState) {
               <div class="field">
                 <label for="sb-preset">Progression</label>
                 <select id="sb-preset">
-                  ${presets.map((p, idx) => `<option value="${idx}">${p.label}</option>`).join('')}
+                  ${presets.map((p, idx) => `<option value="${idx}" ${idx === presetIdx ? 'selected' : ''}>${p.label}</option>`).join('')}
                 </select>
               </div>
               <div class="field">
@@ -287,47 +291,55 @@ export function renderSandboxView(container, appState) {
       </div>
     `;
 
-    const staffEl = container.querySelector('#sb-staff');
-    renderGrandStaff(
-      staffEl,
-      {
-        keyId,
-        chords: chords.map((ch, idx) => ({
-          ...ch,
-          structure: idx === prevIdx ? val.structure1 : idx === activeChordIdx ? val.structure2 : null,
-        })),
-        activeChordIndex: playingIdx,
-        editableChordIndex: activeChordIdx,
-        editableChordIndices: mode === '4chord' ? [1, 2, 3] : [1],
-        editableVoices: ['bass', 'tenor', 'alto', 'soprano'],
-        activeVoice,
-        validation: activeChordIdx === 1 ? val : null,
-        showArrows: chords.length === 2,
-        showChordToneCue: true,
-        showHints,
-        hintDirections: showHints ? computeHintDirections(c1, c2) : null,
-        highlightPair,
-      },
-      {
-        onPreviewNote: pitch => playNote(pitch, 0.25),
-        onHoverVoice: (chordIdx, voice) => {
-          activeChordIdx = chordIdx;
-          activeVoice = voice;
+    const renderStaff = () => {
+      const el = container.querySelector('#sb-staff');
+      if (!el) return;
+      renderGrandStaff(
+        el,
+        {
+          keyId,
+          chords: chords.map((ch, idx) => ({
+            ...ch,
+            structure: idx === prevIdx ? val.structure1 : idx === activeChordIdx ? val.structure2 : null,
+          })),
+          activeChordIndex: playingIdx,
+          editableChordIndex: activeChordIdx,
+          editableChordIndices: mode === '4chord' ? [1, 2, 3] : [1],
+          editableVoices: ['bass', 'tenor', 'alto', 'soprano'],
+          activeVoice,
+          validation: val,
+          validationPairIndices: [prevIdx, activeChordIdx],
+          showArrows: chords.length === 2,
+          showChordToneCue: true,
+          showHints,
+          hintDirections: showHints ? computeHintDirections(c1, c2) : null,
+          highlightPair,
         },
-        onSelectVoice: (chordIdx, voice) => {
-          activeChordIdx = chordIdx;
-          activeVoice = voice;
-        },
-        onPlaceNote: (chordIdx, voice, pitch) => {
-          activeChordIdx = chordIdx;
-          activeVoice = voice;
-          chords[chordIdx].voicing[voice] = pitch;
-          highlightPair = null;
-          playNote(pitch);
-          render();
-        },
-      }
-    );
+        {
+          onPreviewNote: pitch => playNote(pitch, 0.25),
+          onHoverVoice: (chordIdx, voice) => {
+            activeChordIdx = chordIdx;
+            activeVoice = voice;
+          },
+          onSelectVoice: (chordIdx, voice) => {
+            const changedChord = chordIdx !== activeChordIdx;
+            activeChordIdx = chordIdx;
+            activeVoice = voice;
+            if (changedChord) render();
+          },
+          onPlaceNote: (chordIdx, voice, pitch) => {
+            activeChordIdx = chordIdx;
+            activeVoice = voice;
+            chords[chordIdx].voicing[voice] = pitch;
+            highlightPair = null;
+            playNote(pitch);
+            render();
+          },
+        }
+      );
+    };
+
+    renderStaff();
 
     if (showPiano) {
       renderMiniPiano(container.querySelector('#sb-piano-wrap'), c2.voicing, {
@@ -345,6 +357,7 @@ export function renderSandboxView(container, appState) {
     // Bind controls
     container.querySelector('#sb-key').addEventListener('change', e => {
       keyId = e.target.value;
+      presetIdx = 0;
       const newKey = getKey(keyId);
       numeral1 = newKey.numerals[0];
       numeral2 = newKey.numerals[Math.min(3, newKey.numerals.length - 1)];
@@ -356,6 +369,7 @@ export function renderSandboxView(container, appState) {
     container.querySelectorAll('[data-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
         mode = btn.dataset.mode;
+        presetIdx = 0;
         if (mode === '2chord') initTwoChord();
         else initFourChord((key.mode === 'major' ? PRESETS_MAJOR : PRESETS_MINOR)[0].numerals);
         render();
@@ -382,7 +396,8 @@ export function renderSandboxView(container, appState) {
       });
     } else {
       container.querySelector('#sb-preset').addEventListener('change', e => {
-        initFourChord(presets[Number(e.target.value)].numerals);
+        presetIdx = Number(e.target.value);
+        initFourChord(presets[presetIdx].numerals);
         render();
       });
       container.querySelectorAll('[data-edit-chord]').forEach(btn => {
@@ -394,10 +409,19 @@ export function renderSandboxView(container, appState) {
     }
 
     container.querySelector('#sb-flip-bass').addEventListener('click', () => {
-      bassDirPref = bassDirPref === 'up' ? 'down' : 'up';
-      const newBass = chooseNextBass(keyId, c2.numeral, c1.voicing.bass, bassDirPref);
-      chords[activeChordIdx].voicing.bass = newBass;
-      render();
+      const curBass = chords[activeChordIdx].voicing.bass;
+      const altOctaves = [2, 3, 4]
+        .map(oct => ({ ...curBass, octave: oct }))
+        .filter(p => {
+          const m = toMidi(p);
+          return m >= VOICE_RANGES.bass.min && m <= VOICE_RANGES.bass.max && p.octave !== curBass.octave;
+        });
+      if (altOctaves.length > 0) {
+        chords[activeChordIdx].voicing.bass = altOctaves[0];
+        highlightPair = null;
+        playNote(altOctaves[0]);
+        render();
+      }
     });
 
     container.querySelector('#sb-hints').addEventListener('click', () => {
@@ -411,13 +435,14 @@ export function renderSandboxView(container, appState) {
     });
 
     function nudgeVoice(voice, delta) {
-      const currentPitch = chords[activeChordIdx].voicing[voice];
+      const targetChord = chords[activeChordIdx];
+      const currentPitch = targetChord.voicing[voice];
       const nextStep = diatonicStep(currentPitch) + delta;
       const [minStep, maxStep] = VOICE_STEP_BOUNDS[voice];
       if (nextStep < minStep || nextStep > maxStep) return;
-      const useRaised = key.mode === 'minor' && c2.numeral === 'V';
+      const useRaised = key.mode === 'minor' && targetChord.numeral === 'V';
       const nextPitch = nudgeVoicePitch(currentPitch, delta, keyId, useRaised);
-      chords[activeChordIdx].voicing[voice] = nextPitch;
+      targetChord.voicing[voice] = nextPitch;
       activeVoice = voice;
       highlightPair = null;
       playNote(nextPitch);
@@ -447,18 +472,7 @@ export function renderSandboxView(container, appState) {
     const playAll = () => {
       playProgression(chords, 72, idx => {
         playingIdx = idx;
-        renderGrandStaff(staffEl, {
-          keyId,
-          chords,
-          activeChordIndex: playingIdx,
-          editableChordIndex: activeChordIdx,
-          editableVoices: ['bass', 'tenor', 'alto', 'soprano'],
-          activeVoice,
-          validation: activeChordIdx === 1 ? val : null,
-          showArrows: chords.length === 2,
-          showHints,
-          highlightPair,
-        });
+        renderStaff();
       });
     };
     appState.playCurrent = playAll;

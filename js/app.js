@@ -2,7 +2,7 @@
  * Application Shell: Hash Router, Theme & Audio Toggles, Global Keyboard Shortcuts.
  */
 
-import { isMuted, setMuted } from './audio.js';
+import { isMuted, setMuted, stopAudio } from './audio.js';
 import { renderDrillsView } from './drills.js';
 import { renderLessonsView } from './lessons.js';
 import { renderReferenceView } from './reference.js';
@@ -33,6 +33,7 @@ function getViewFromHash() {
 }
 
 function mountView() {
+  stopAudio();
   const view = getViewFromHash();
   appState.currentView = view;
   appState.playCurrent = null;
@@ -58,9 +59,23 @@ function mountView() {
   }
 }
 
+function getSavedTheme() {
+  try {
+    return localStorage.getItem('rp-theme') || 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+function saveTheme(theme) {
+  try {
+    localStorage.setItem('rp-theme', theme);
+  } catch {}
+}
+
 // Theme initialization & toggle
 const themeToggle = document.getElementById('theme-toggle');
-const savedTheme = localStorage.getItem('rp-theme') || 'light';
+const savedTheme = getSavedTheme();
 document.documentElement.setAttribute('data-theme', savedTheme);
 updateThemeButton(savedTheme);
 
@@ -75,7 +90,7 @@ themeToggle.addEventListener('click', () => {
   const current = document.documentElement.getAttribute('data-theme');
   const next = current === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('rp-theme', next);
+  saveTheme(next);
   updateThemeButton(next);
 });
 

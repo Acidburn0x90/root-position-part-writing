@@ -107,3 +107,25 @@ test('directional root-motion classification specifies exact upper-voice directi
   // MIDI sanity
   assert.equal(toMidi(parsePitch('C4')), 60);
 });
+
+test('compound and altered octave intervals classify accurately', () => {
+  const p8 = intervalInfo(parsePitch('C3'), parsePitch('C4'));
+  assert.equal(p8.quality, 'P8');
+  assert.equal(p8.isPerfectOctaveOrUnison, true);
+
+  const p15 = intervalInfo(parsePitch('C3'), parsePitch('C5'));
+  assert.equal(p15.quality, 'P15');
+  assert.equal(p15.isPerfectOctaveOrUnison, true);
+
+  const d8 = intervalInfo(parsePitch('C4'), parsePitch('Cb5'));
+  assert.equal(d8.quality, 'd8');
+  assert.equal(d8.isPerfectOctaveOrUnison, false);
+
+  const a15 = intervalInfo(parsePitch('C3'), parsePitch('C#5'));
+  assert.equal(a15.quality, 'A15');
+  assert.equal(a15.isPerfectOctaveOrUnison, false);
+
+  const p12 = intervalInfo(parsePitch('F2'), parsePitch('C4'));
+  assert.equal(p12.isPerfectFifth, true);
+  assert.equal(p12.isPerfectOctaveOrUnison, false);
+});

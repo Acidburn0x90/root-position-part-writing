@@ -303,16 +303,17 @@ export function renderGrandStaff(container, state, callbacks = {}) {
   }
 
   // 4. Voice-Leading Arrows & Common-Tone Ties (drawn underneath noteheads)
+  const [valIdx1, valIdx2] = state.validationPairIndices ?? [0, 1];
   const showArrows = state.showArrows ?? chords.length >= 2;
-  if (showArrows && chords.length >= 2 && state.validation) {
+  if (showArrows && chords.length >= 2 && state.validation && chords[valIdx1] && chords[valIdx2]) {
     const val = state.validation;
-    const x1 = chordXs[0];
-    const x2 = chordXs[1];
+    const x1 = chordXs[valIdx1];
+    const x2 = chordXs[valIdx2];
     const arrowLayer = svgEl('g', { class: 'arrow-layer' });
 
     for (const v of ['soprano', 'alto', 'tenor', 'bass']) {
       const vm = val.voiceMotions?.[v];
-      if (!vm || !chords[0].voicing[v] || !chords[1].voicing[v]) continue;
+      if (!vm || !chords[valIdx1].voicing[v] || !chords[valIdx2].voicing[v]) continue;
 
       const y1 = voiceY(v, vm.from);
       const y2 = voiceY(v, vm.to);
@@ -490,6 +491,7 @@ export function renderGrandStaff(container, state, callbacks = {}) {
       }
     }
 
+    const drawnAccYs = [];
     for (const v of voicesToDraw) {
       const p = voicing[v];
       if (!p) continue;
@@ -506,8 +508,11 @@ export function renderGrandStaff(container, state, callbacks = {}) {
       const prevAcc = activeAlterations.has(altKey) ? activeAlterations.get(altKey) : sigAcc;
       if (p.accidental !== prevAcc) {
         const sym = p.accidental === 0 ? '♮' : formatAccidental(p.accidental);
+        const collidesAcc = drawnAccYs.some(ay => Math.abs(ay - ny) < 14);
+        const accX = collidesAcc ? cx - 31 : cx - 19;
+        drawnAccYs.push(ny);
         chordGroup.appendChild(
-          svgEl('text', { x: cx - 19, y: ny + 6, class: 'staff-accidental' }, sym)
+          svgEl('text', { x: accX, y: ny + 6, class: 'staff-accidental' }, sym)
         );
         activeAlterations.set(altKey, p.accidental);
       }
@@ -515,13 +520,13 @@ export function renderGrandStaff(container, state, callbacks = {}) {
       // Notehead styling
       const isEditable = isEditableChord && (state.editableVoices?.includes(v) ?? true);
       const isActiveVoice = state.editableChordIndex === idx && isEditable && state.activeVoice === v;
-      const isHighlightedErr = state.highlightPair?.includes(v) && idx === 1;
+      const isHighlightedErr = state.highlightPair?.includes(v) && idx === valIdx2;
       const isCommon = state.validation?.voiceMotions?.[v]?.isCommonTone;
 
       let headClass = 'staff-notehead';
       if (isActiveVoice) headClass += ' active-voice';
       else if (isHighlightedErr) headClass += ' error-note';
-      else if (isCommon && idx === 1) headClass += ' common-tone';
+      else if (isCommon && idx === valIdx2) headClass += ' common-tone';
 
       // Stem direction: S↑, A↓, T↑, B↓
       const stemUp = v === 'soprano' || v === 'tenor';
@@ -565,8 +570,8 @@ export function renderGrandStaff(container, state, callbacks = {}) {
         );
       }
 
-      // Directional hint arrows beside Chord 0
-      if (idx === 0 && state.showHints && state.hintDirections?.[v]) {
+      // Directional hint arrows beside Chord 0 (or valIdx1)
+      if (idx === valIdx1 && state.showHints && state.hintDirections?.[v]) {
         const dir = state.hintDirections[v];
         const arrowChar = dir === 'up' ? '↑' : dir === 'down' ? '↓' : '→';
         const hintColor = dir === 'same' ? 'var(--teal)' : 'var(--navy)';
@@ -594,13 +599,13 @@ export function renderGrandStaff(container, state, callbacks = {}) {
     svg.appendChild(chordGroup);
   });
 
-  // 6. Highlighted error bracket on Chord 2 (if user clicked an issue or parallel error exists)
-  if (state.highlightPair?.length === 2 && chords[1]) {
+  // 6. Highlighted error bracket on target chord (if user clicked an issue or parallel error exists)
+  if (state.highlightPair?.length === 2 && chords[valIdx2]) {
     const [v1, v2] = state.highlightPair;
-    const p1 = chords[1].voicing[v1];
-    const p2 = chords[1].voicing[v2];
+    const p1 = chords[valIdx2].voicing[v1];
+    const p2 = chords[valIdx2].voicing[v2];
     if (p1 && p2) {
-      const bx = chordXs[1] + 24;
+      const bx = chordXs[valIdx2] + 24;
       const y1 = voiceY(v1, p1);
       const y2 = voiceY(v2, p2);
       svg.appendChild(
