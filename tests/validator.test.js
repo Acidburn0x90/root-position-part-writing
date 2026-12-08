@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BROKEN_SCENARIOS } from '../js/drills.js';
 import { LESSONS } from '../js/lessons.js';
-import { KEY_ORDER, getKey, parsePitch } from '../js/theory.js';
+import {
+  VOICE_STEP_BOUNDS,
+  bassStepToY,
+  stepToPitchInKey,
+  trebleStepToY,
+} from '../js/staff.js';
+import { KEY_ORDER, diatonicStep, formatPitch, getKey, parsePitch } from '../js/theory.js';
 import {
   buildDefaultVoicing,
   chooseNextBass,
@@ -237,4 +243,30 @@ test('all lesson slides and broken drill scenarios validate cleanly without thro
     const fixes = solveProgression(scen.keyId, scen.c1, scen.c2.numeral, scen.c2.voicing.bass);
     assert.ok(fixes.length > 0, `Expected at least one valid fix for "${scen.prompt}"`);
   }
+});
+
+test('staff bounds cover full Tenor (C3-G4) and Alto (F3-D5) ranges without staff collision', () => {
+  const [tMin, tMax] = VOICE_STEP_BOUNDS.tenor;
+  assert.ok(diatonicStep(parsePitch('C3')) >= tMin);
+  for (const note of ['D4', 'E4', 'F4', 'G4']) {
+    const s = diatonicStep(parsePitch(note));
+    assert.ok(s <= tMax, `Expected Tenor ${note} (${s}) <= ${tMax}`);
+  }
+
+  const [aMin, aMax] = VOICE_STEP_BOUNDS.alto;
+  assert.ok(diatonicStep(parsePitch('D5')) <= aMax);
+  for (const note of ['B3', 'A3', 'G3', 'F3']) {
+    const s = diatonicStep(parsePitch(note));
+    assert.ok(s >= aMin, `Expected Alto ${note} (${s}) >= ${aMin}`);
+  }
+
+  // Extreme Alto F3 sits cleanly above extreme Tenor G4
+  const altoF3Y = trebleStepToY(diatonicStep(parsePitch('F3')));
+  const tenorG4Y = bassStepToY(diatonicStep(parsePitch('G4')));
+  assert.ok(tenorG4Y - altoF3Y >= 10, `Expected >=10px gap, got ${tenorG4Y - altoF3Y}px`);
+
+  // Raised leading tones in minor V
+  assert.equal(formatPitch(stepToPitchInKey(diatonicStep(parsePitch('G4')), 'a', 'V')), 'G♯4');
+  assert.equal(formatPitch(stepToPitchInKey(diatonicStep(parsePitch('D4')), 'e', 'V')), 'D♯4');
+  assert.equal(formatPitch(stepToPitchInKey(diatonicStep(parsePitch('C4')), 'd', 'V')), 'C♯4');
 });

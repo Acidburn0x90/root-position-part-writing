@@ -2,11 +2,12 @@
  * Practice Drills & Quiz Mode (Identify the Rule · Spot & Fix · Part-Write It).
  */
 
-import { playProgression } from './audio.js';
-import { renderGrandStaff } from './staff.js';
+import { playNote, playProgression } from './audio.js';
+import { VOICE_STEP_BOUNDS, renderGrandStaff } from './staff.js';
 import {
   KEY_ORDER,
   classifyRootMotion,
+  diatonicStep,
   formatPitch,
   getKey,
   parsePitch,
@@ -288,15 +289,19 @@ export function renderDrillsView(container, appState) {
             ? `Look at the bass movement from ${currentQ.c1.numeral} to ${currentQ.c2.numeral}. Which Tonal Harmony Ch. 6 rule applies?`
             : currentQ.type === 'fix'
             ? currentQ.prompt
-            : `Place Soprano, Alto, and Tenor for ${currentQ.c2.numeral} over the given Bass note (${formatPitch(currentQ.c2.voicing.bass)}). Any valid Tonal Harmony Ch. 6 solution is accepted!`}
+            : `Drag any notehead on Chord 2 up or down (voices start held from Chord 1), click the staff, or use ▲/▼. Any valid Tonal Harmony Ch. 6 solution is accepted!`}
         </p>
 
         ${currentQ.type !== 'identify' ? `
           <div class="voice-pills" style="margin-bottom: 0.65rem;">
             ${['soprano', 'alto', 'tenor'].map((v, i) => `
-              <button type="button" class="voice-pill ${activeVoice === v ? 'active' : ''}" data-voice="${v}">
-                ${['4', '3', '2'][i]} · ${VOICE_LABELS[v]} (${formatPitch(currentQ.c2.voicing[v])})
-              </button>
+              <div class="voice-chip ${activeVoice === v ? 'active' : ''}">
+                <button type="button" class="voice-chip-main" data-voice="${v}">
+                  ${['4', '3', '2'][i]} · ${VOICE_LABELS[v]} (${formatPitch(currentQ.c2.voicing[v])})
+                </button>
+                <button type="button" class="voice-chip-step" data-step-voice="${v}" data-delta="-1" title="Move ${VOICE_LABELS[v]} down">▼</button>
+                <button type="button" class="voice-chip-step" data-step-voice="${v}" data-delta="1" title="Move ${VOICE_LABELS[v]} up">▲</button>
+              </div>
             `).join('')}
           </div>
         ` : ''}
@@ -356,9 +361,16 @@ export function renderDrillsView(container, appState) {
       },
       isInteractive
         ? {
+            onPreviewNote: pitch => playNote(pitch, 0.25),
+            onSelectVoice: (_chordIdx, voice) => {
+              activeVoice = voice;
+              render();
+            },
             onPlaceNote: (chordIdx, voice, pitch) => {
+              activeVoice = voice;
               currentQ.c2.voicing[voice] = pitch;
               feedback = null;
+              playNote(pitch);
               render();
             },
           }
@@ -392,10 +404,31 @@ export function renderDrillsView(container, appState) {
       render();
     });
 
+    function nudgeDrillVoice(voice, delta) {
+      const currentPitch = currentQ.c2.voicing[voice];
+      const nextStep = diatonicStep(currentPitch) + delta;
+      const [minStep, maxStep] = VOICE_STEP_BOUNDS[voice];
+      if (nextStep < minStep || nextStep > maxStep) return;
+      const useRaised = key.mode === 'minor' && currentQ.c2.numeral === 'V';
+      const nextPitch = nudgeVoicePitch(currentPitch, delta, currentQ.keyId, useRaised);
+      currentQ.c2.voicing[voice] = nextPitch;
+      activeVoice = voice;
+      feedback = null;
+      playNote(nextPitch);
+      render();
+    }
+
     container.querySelectorAll('[data-voice]').forEach(btn => {
       btn.addEventListener('click', () => {
         activeVoice = btn.dataset.voice;
+        playNote(currentQ.c2.voicing[activeVoice]);
         render();
+      });
+    });
+
+    container.querySelectorAll('[data-step-voice]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        nudgeDrillVoice(btn.dataset.stepVoice, Number(btn.dataset.delta));
       });
     });
 
@@ -444,15 +477,7 @@ export function renderDrillsView(container, appState) {
         }
       };
       appState.onNudge = delta => {
-        const useRaised = key.mode === 'minor' && currentQ.c2.numeral === 'V';
-        currentQ.c2.voicing[activeVoice] = nudgeVoicePitch(
-          currentQ.c2.voicing[activeVoice],
-          delta,
-          currentQ.keyId,
-          useRaised
-        );
-        feedback = null;
-        render();
+        nudgeDrillVoice(activeVoice, delta);
       };
     }
   }

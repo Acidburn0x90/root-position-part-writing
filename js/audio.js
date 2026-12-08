@@ -74,6 +74,18 @@ function triggerNote(ctx, master, midi, startTime, durationSec, gainScale = 0.16
   osc2.stop(startTime + durationSec + 0.04);
 }
 
+export function playNote(pitch, durationSec = 0.35) {
+  if (muted || !pitch) return;
+  const ctx = ensureContext();
+  if (!ctx) return;
+
+  const master = ctx.createGain();
+  master.gain.value = 0.8;
+  master.connect(ctx.destination);
+
+  triggerNote(ctx, master, toMidi(pitch), ctx.currentTime + 0.01, durationSec, 0.22);
+}
+
 export function playChord(voicing, durationSec = 1.1) {
   if (muted) return;
   const ctx = ensureContext();

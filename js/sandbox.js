@@ -2,11 +2,12 @@
  * Interactive SATB Grand Staff Sandbox & Real-Time Tonal Harmony Ch. 6 Rule Checker.
  */
 
-import { playChord, playProgression, playVoiceLine } from './audio.js';
-import { renderGrandStaff, renderMiniPiano } from './staff.js';
+import { playChord, playNote, playProgression, playVoiceLine } from './audio.js';
+import { VOICE_STEP_BOUNDS, renderGrandStaff, renderMiniPiano } from './staff.js';
 import {
   KEY_ORDER,
   classifyRootMotion,
+  diatonicStep,
   formatPitch,
   getKey,
 } from './theory.js';
@@ -193,11 +194,15 @@ export function renderSandboxView(container, appState) {
         <div>
           <div class="staff-card">
             <div class="control-row" style="justify-content: space-between; margin-bottom: 0.45rem;">
-              <div class="voice-pills" role="group" aria-label="Select voice to edit">
+              <div class="voice-pills" role="group" aria-label="Select or nudge voice">
                 ${['soprano', 'alto', 'tenor', 'bass'].map((v, i) => `
-                  <button type="button" class="voice-pill ${activeVoice === v ? 'active' : ''}" data-voice="${v}">
-                    ${['4', '3', '2', '1'][i]} · ${VOICE_LABELS[v]} (${formatPitch(c2.voicing[v])})
-                  </button>
+                  <div class="voice-chip ${activeVoice === v ? 'active' : ''}">
+                    <button type="button" class="voice-chip-main" data-voice="${v}">
+                      ${['4', '3', '2', '1'][i]} · ${VOICE_LABELS[v]} (${formatPitch(c2.voicing[v])})
+                    </button>
+                    <button type="button" class="voice-chip-step" data-step-voice="${v}" data-delta="-1" title="Move ${VOICE_LABELS[v]} down">▼</button>
+                    <button type="button" class="voice-chip-step" data-delta="1" data-step-voice="${v}" title="Move ${VOICE_LABELS[v]} up">▲</button>
+                  </div>
                 `).join('')}
               </div>
               <span class="badge ${val.valid ? 'badge-green' : 'badge-crimson'}">
@@ -218,6 +223,7 @@ export function renderSandboxView(container, appState) {
                 <button type="button" class="btn btn-sm" data-solo="bass">B</button>
               </div>
               <div class="control-row">
+                <button type="button" class="btn btn-sm" id="sb-reset-chord" title="Reset upper voices to match previous chord">Reset Chord</button>
                 <button type="button" class="btn btn-sm" id="sb-solve" ${solutions.length === 0 ? 'disabled' : ''}>
                   Auto-Solve (${solutions.length ? `${(solutionIdx % solutions.length) + 1}/${solutions.length}` : '0'})
                 </button>
@@ -260,7 +266,7 @@ export function renderSandboxView(container, appState) {
             <span class="badge badge-navy">${val.structure1} → ${val.structure2}</span>
           </div>
           <p style="margin:0 0 0.65rem; font-size:0.82rem; color:var(--ink-muted);">
-            Click any note position on the staff or use <kbd>↑</kbd>/<kbd>↓</kbd> to nudge the selected voice.
+            Drag any notehead up or down on the staff, click a staff line/space, use the ▲/▼ buttons, or click keys on the Piano.
           </p>
           <ul class="diagnostic-list">
             ${val.errors.length === 0 && val.warnings.length === 0 ? `
@@ -300,25 +306,45 @@ export function renderSandboxView(container, appState) {
         })),
         activeChordIndex: playingIdx,
         editableChordIndex: activeChordIdx,
+        editableChordIndices: mode === '4chord' ? [1, 2, 3] : [1],
         editableVoices: ['bass', 'tenor', 'alto', 'soprano'],
         activeVoice,
         validation: activeChordIdx === 1 ? val : null,
         showArrows: chords.length === 2,
+        showChordToneCue: true,
         showHints,
         hintDirections: showHints ? computeHintDirections(c1, c2) : null,
         highlightPair,
       },
       {
+        onPreviewNote: pitch => playNote(pitch, 0.25),
+        onSelectVoice: (chordIdx, voice) => {
+          activeChordIdx = chordIdx;
+          activeVoice = voice;
+          render();
+        },
         onPlaceNote: (chordIdx, voice, pitch) => {
+          activeChordIdx = chordIdx;
+          activeVoice = voice;
           chords[chordIdx].voicing[voice] = pitch;
           highlightPair = null;
+          playNote(pitch);
           render();
         },
       }
     );
 
     if (showPiano) {
-      renderMiniPiano(container.querySelector('#sb-piano-wrap'), c2.voicing);
+      renderMiniPiano(container.querySelector('#sb-piano-wrap'), c2.voicing, {
+        keyId,
+        numeral: c2.numeral,
+        onKeyClick: pitch => {
+          chords[activeChordIdx].voicing[activeVoice] = pitch;
+          highlightPair = null;
+          playNote(pitch);
+          render();
+        },
+      });
     }
 
     // Bind controls
@@ -389,11 +415,43 @@ export function renderSandboxView(container, appState) {
       render();
     });
 
+    function nudgeVoice(voice, delta) {
+      const currentPitch = chords[activeChordIdx].voicing[voice];
+      const nextStep = diatonicStep(currentPitch) + delta;
+      const [minStep, maxStep] = VOICE_STEP_BOUNDS[voice];
+      if (nextStep < minStep || nextStep > maxStep) return;
+      const useRaised = key.mode === 'minor' && c2.numeral === 'V';
+      const nextPitch = nudgeVoicePitch(currentPitch, delta, keyId, useRaised);
+      chords[activeChordIdx].voicing[voice] = nextPitch;
+      activeVoice = voice;
+      highlightPair = null;
+      playNote(nextPitch);
+      render();
+    }
+
     container.querySelectorAll('[data-voice]').forEach(btn => {
       btn.addEventListener('click', () => {
         activeVoice = btn.dataset.voice;
+        playNote(chords[activeChordIdx].voicing[activeVoice]);
         render();
       });
+    });
+
+    container.querySelectorAll('[data-step-voice]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        nudgeVoice(btn.dataset.stepVoice, Number(btn.dataset.delta));
+      });
+    });
+
+    container.querySelector('#sb-reset-chord').addEventListener('click', () => {
+      chords[activeChordIdx].voicing = {
+        ...chords[activeChordIdx].voicing,
+        tenor: { ...c1.voicing.tenor },
+        alto: { ...c1.voicing.alto },
+        soprano: { ...c1.voicing.soprano },
+      };
+      highlightPair = null;
+      render();
     });
 
     container.querySelector('#sb-solve').addEventListener('click', () => {
@@ -446,15 +504,7 @@ export function renderSandboxView(container, appState) {
       }
     };
     appState.onNudge = delta => {
-      const useRaised = key.mode === 'minor' && c2.numeral === 'V';
-      chords[activeChordIdx].voicing[activeVoice] = nudgeVoicePitch(
-        chords[activeChordIdx].voicing[activeVoice],
-        delta,
-        keyId,
-        useRaised
-      );
-      highlightPair = null;
-      render();
+      nudgeVoice(activeVoice, delta);
     };
   }
 
